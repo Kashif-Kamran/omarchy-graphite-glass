@@ -1,0 +1,61 @@
+#!/bin/bash
+
+# ==============================================================================
+# Omarchy Contributor Script: VS Code Multi-Profile Sync & Auto-Install
+# ==============================================================================
+
+# 1. Paths
+MAIN_SETTINGS="$HOME/.config/Code/User/settings.json"
+PROFILES_DIR="$HOME/.config/Code/User/profiles"
+
+# 2. Extract the Theme Omarchy just set in the default profile
+# We use sed to grab the value of "workbench.colorTheme"
+NEW_THEME=$(grep "workbench.colorTheme" "$MAIN_SETTINGS" | sed -E 's/.*"workbench.colorTheme": "(.*)".*/\1/')
+
+if [ -z "$NEW_THEME" ]; then
+    echo "Sync failed: No theme found in $MAIN_SETTINGS"
+    exit 0
+fi
+
+# 3. Mapping: Theme Name -> Marketplace Extension ID
+# This ensures that when the theme changes, the script knows which extension to install.
+case "$NEW_THEME" in
+  *"Tokyo Night"*) EXT_ID="enkia.tokyo-night" ;;
+    *"Catppuccin"*)  EXT_ID="catppuccin.catppuccin-vsc" ;;
+    *"Rose Pine"*)   EXT_ID="mvllow.rose-pine" ;;
+    *"GitHub"*)      EXT_ID="github.github-vscode-theme" ;;
+    *"Gruvbox"*)     EXT_ID="jdinhlife.gruvbox" ;;
+    *"Everforest"*)  EXT_ID="sainnhe.everforest" ;;
+    *"Nord"*)        EXT_ID="articicestudio.nord-visual-studio-code" ;;
+    *"Dracula"*)     EXT_ID="dracula-theme.theme-dracula" ;;
+    *"Ayu"*)         EXT_ID="teabyii.ayu" ;;
+    *)               EXT_ID="" ;; # Fallback if theme extension is unknown
+esac
+
+# 4. Iterate through every profile found in the VS Code profiles folder
+find "$PROFILES_DIR" -name "settings.json" 2>/dev/null | while read -r profile_file; do
+    
+    # Get the Profile ID (the folder name)
+    PROFILE_ID=$(basename "$(dirname "$profile_file")")
+
+    # --- ACTION 1: Update settings.json ---
+    # We check if the line exists. If so, replace it. If not, inject it.
+    if grep -q "workbench.colorTheme" "$profile_file"; then
+        sed -i "s/\"workbench.colorTheme\": \".*\"/\"workbench.colorTheme\": \"$NEW_THEME\"/" "$profile_file"
+    else
+        # Inject before the final closing brace
+        sed -i "$ s/}/  ,\"workbench.colorTheme\": \"$NEW_THEME\"\n}/" "$profile_file"
+    fi
+
+    # --- ACTION 2: Background Extension Install ---
+    # We use the --profile flag to install specifically to that profile
+    if [ -n "$EXT_ID" ]; then
+        # Run in background (&) so the theme switch feels instant to the user
+        (
+            code --profile "$PROFILE_ID" --install-extension "$EXT_ID" --force > /dev/null 2>&1
+            echo "Extension $EXT_ID installed for profile $PROFILE_ID"
+        ) &
+    fi
+
+    echo "Successfully synced '$NEW_THEME' to profile: $PROFILE_ID"
+done

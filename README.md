@@ -48,6 +48,26 @@ Each part is its own repo, so Omarchy's installers (`omarchy theme install`,
 | Notifications | [omarchy-notch-notifications](https://github.com/Kashif-Kamran/omarchy-notch-notifications) |
 | Lock screen | [omarchy-glass-lock](https://github.com/Kashif-Kamran/omarchy-glass-lock) |
 
+## My dotfiles
+
+[`dotfiles/`](dotfiles) holds the rest of my Omarchy setup. It's for reference: the
+installer doesn't touch it.
+
+| Folder | Lives at | What's in it |
+|---|---|---|
+| [`hypr/`](dotfiles/hypr) | `~/.config/hypr` | Shortcuts (`bindings.lua`, listed in its [README](dotfiles/hypr/README.md)), look'n'feel, input, monitors, autostart, shaders |
+| [`omarchy/`](dotfiles/omarchy) | `~/.config/omarchy` | Bar layout and idle (`shell.json`), menu extensions, hooks, branding |
+| `foot/` `kitty/` `ghostty/` `alacritty/` | `~/.config/<name>` | Terminals |
+| `btop/` `starship.toml` | `~/.config/` | System monitor, prompt |
+
+On my machine these paths are symlinks into this repo, so I edit in one place. The
+exception is `shell.json`/`shell.toml`: Omarchy replaces them when it saves, so copy
+them in before committing:
+
+```bash
+cp ~/.config/omarchy/shell.{json,toml} dotfiles/omarchy/
+```
+
 ## Uninstall
 
 ```bash

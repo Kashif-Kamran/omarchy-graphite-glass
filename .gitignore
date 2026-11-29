@@ -3,3 +3,9 @@
 /notch/
 /notifications/
 /lock/
+
+# Personal bits kept out of dotfiles/
+dotfiles/hypr/dashboard/
+dotfiles/hypr/.claude/
+dotfiles/hypr/monitors.
+*.bak*
