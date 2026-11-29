@@ -16,7 +16,7 @@ set -euo pipefail
 
 SRC="$HOME/.local/share/omarchy-graphite-glass"
 STATE_DIR="$HOME/.local/state/omarchy-graphite-glass"
-COMPONENTS="$STATE_DIR/components" MANIFEST="$STATE_DIR/files" ORIG="$STATE_DIR/originals"
+COMPONENTS="$STATE_DIR/components" WANTED="$STATE_DIR/wanted" MANIFEST="$STATE_DIR/files" ORIG="$STATE_DIR/originals"
 CFG="$HOME/.config"
 THEMES="$CFG/omarchy/themes" PLUGINS="$CFG/omarchy/plugins"
 FALLBACK_THEME="${FALLBACK_THEME:-tokyo-night}"
@@ -156,10 +156,11 @@ for p in hypr terminals shell notch lock theme; do has "$p" "${PARTS[@]}" && run
 # Forget the parts that are gone; once nothing is left, remove the installer's own files.
 DONE=()
 for p in "${PARTS[@]}"; do has "$p" "${FAILED[@]}" || DONE+=("$p"); done
-if [[ -f $COMPONENTS ]] && (( ${#DONE[@]} )); then
-  rest=$(grep -vxF -f <(printf '%s\n' "${DONE[@]}") "$COMPONENTS" || true)
-  printf '%s' "${rest:+$rest$'\n'}" >"$COMPONENTS"
-fi
+for f in "$COMPONENTS" "$WANTED"; do
+  [[ -f $f ]] && (( ${#DONE[@]} )) || continue
+  rest=$(grep -vxF -f <(printf '%s\n' "${DONE[@]}") "$f" || true)
+  printf '%s' "${rest:+$rest$'\n'}" >"$f"
+done
 if [[ -z ${GG_KEEP_STATE:-} ]] && (( ${#FAILED[@]} == 0 )) && { (( EVERYTHING )) || [[ ! -s $COMPONENTS ]]; }; then
   rm -rf "$STATE_DIR" "$SRC"
 fi

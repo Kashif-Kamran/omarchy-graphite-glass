@@ -14,6 +14,7 @@
 #
 # What it remembers lives in ~/.local/state/omarchy-graphite-glass:
 #   components   the parts that are installed
+#   wanted       the parts you picked last time (a re-run retries any that failed)
 #   files        every config file it wrote: part<TAB>path<TAB>orig|new
 #                (orig = it replaced your file, new = it created the file)
 #   originals/   your version of each replaced file, put back by uninstall.sh
@@ -23,7 +24,7 @@ GH="https://github.com/Kashif-Kamran"
 RAW="https://raw.githubusercontent.com/Kashif-Kamran"
 SRC="$HOME/.local/share/omarchy-graphite-glass"
 STATE_DIR="$HOME/.local/state/omarchy-graphite-glass"
-COMPONENTS="$STATE_DIR/components" MANIFEST="$STATE_DIR/files" ORIG="$STATE_DIR/originals"
+COMPONENTS="$STATE_DIR/components" WANTED="$STATE_DIR/wanted" MANIFEST="$STATE_DIR/files" ORIG="$STATE_DIR/originals"
 CFG="$HOME/.config"
 THEMES="$CFG/omarchy/themes" PLUGINS="$CFG/omarchy/plugins" HYPR="$CFG/hypr/hyprland.lua"
 STAMP=$(date +%s)
@@ -63,11 +64,14 @@ for a in "$@"; do
   esac
 done
 
-PREV=()
-[[ -f $COMPONENTS ]] && mapfile -t PREV < <(grep -xE "$(IFS='|'; echo "${ALL[*]}")" "$COMPONENTS" || true)
+read_parts() { [[ -f $1 ]] && grep -xE "$(IFS='|'; echo "${ALL[*]}")" "$1" || true; }
+PREV=() LAST=()
+mapfile -t PREV < <(read_parts "$COMPONENTS")
+mapfile -t LAST < <(read_parts "$WANTED")
 
 if (( ${#PICK[@]} == 0 )); then
-  preset=("${PREV[@]}")
+  preset=("${LAST[@]}")
+  (( ${#preset[@]} )) || preset=("${PREV[@]}")
   (( ${#preset[@]} )) || preset=("${DEFAULT[@]}")
   if (( ! YES )) && can_ask; then
     labels=() selected=()
@@ -110,6 +114,7 @@ if ! { [[ -d $SRC/.git ]] && git -C "$SRC" pull -q --ff-only 2>/dev/null; }; the
 fi
 mkdir -p "$STATE_DIR"
 touch "$MANIFEST"
+printf '%s\n' "${PICK[@]}" >"$WANTED"
 
 FAILED=()
 if (( ${#REMOVE[@]} )); then
