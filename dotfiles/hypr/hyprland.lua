@@ -35,3 +35,7 @@ require("default.hypr.toggles")
 
 -- Add any other personal Hyprland configuration below.
 -- o.window("qemu", { workspace = "5" })
+
+-- Graphite Glass theme: glass look (added by the omarchy-graphite-glass installer)
+local graphite_glass = os.getenv("HOME") .. "/.config/hypr/graphite-glass.lua"
+local ff = io.open(graphite_glass); if ff then ff:close(); dofile(graphite_glass) end
