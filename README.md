@@ -36,6 +36,33 @@ Each repo also installs on its own; see its README.
 | **System menu (`SUPER + ESCAPE`)** | **Side panel (`SUPER + A`)** |
 | ![System menu](screenshots/system.webp) | ![Side panel](screenshots/side.webp) |
 
+## Repository layout
+
+This is the central repo. Each part is a git submodule, because Omarchy's installers need
+one theme or plugin per repo:
+
+| Folder | Repo |
+|---|---|
+| `theme/` | [omarchy-graphite-glass-theme](https://github.com/Kashif-Kamran/omarchy-graphite-glass-theme) |
+| `notch/` | [omarchy-notch](https://github.com/Kashif-Kamran/omarchy-notch) |
+| `notifications/` | [omarchy-notch-notifications](https://github.com/Kashif-Kamran/omarchy-notch-notifications) |
+| `lock/` | [omarchy-glass-lock](https://github.com/Kashif-Kamran/omarchy-glass-lock) |
+
+```bash
+git clone --recurse-submodules https://github.com/Kashif-Kamran/omarchy-graphite-glass
+```
+
+To work on it live, symlink the parts into Omarchy (Omarchy treats a symlinked theme as
+your own, so it keeps its `hyprland.lua`):
+
+```bash
+ln -s "$PWD/theme" ~/.config/omarchy/themes/graphite-glass
+for p in notch notifications lock; do ln -s "$PWD/$p" ~/.config/omarchy/plugins/kashif.$p; done
+```
+
+Release a change: commit and push inside the part's folder, then record the new version here
+with `git add <folder> && git commit && git push`.
+
 ## Uninstall
 
 ```bash

@@ -1,0 +1,16 @@
+[submodule "theme"]
+	path = theme
+	url = https://github.com/Kashif-Kamran/omarchy-graphite-glass-theme.git
+	branch = main
+[submodule "notch"]
+	path = notch
+	url = https://github.com/Kashif-Kamran/omarchy-notch.git
+	branch = main
+[submodule "notifications"]
+	path = notifications
+	url = https://github.com/Kashif-Kamran/omarchy-notch-notifications.git
+	branch = main
+[submodule "lock"]
+	path = lock
+	url = https://github.com/Kashif-Kamran/omarchy-glass-lock.git
+	branch = main
