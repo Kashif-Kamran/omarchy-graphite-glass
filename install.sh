@@ -1,8 +1,8 @@
 #!/bin/bash
-# Frost for Omarchy: installs the theme and the notch, notifications and lock plugins
+# Graphite Glass for Omarchy: installs the theme and the notch, notifications and lock plugins
 # with Omarchy's own installers. Safe to run again: installed parts are skipped.
 #
-#   curl -fsSL https://raw.githubusercontent.com/Kashif-Kamran/omarchy-frost/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/Kashif-Kamran/omarchy-graphite-glass/main/install.sh | bash
 #
 # Pick parts with flags: --theme --notch --lock (default: all of them).
 set -euo pipefail
@@ -12,7 +12,7 @@ RAW="https://raw.githubusercontent.com/Kashif-Kamran"
 PLUGINS="$HOME/.config/omarchy/plugins"
 HYPR="$HOME/.config/hypr/hyprland.lua"
 
-command -v omarchy >/dev/null || { echo "Frost needs Omarchy 4.x (https://omarchy.org)."; exit 1; }
+command -v omarchy >/dev/null || { echo "Graphite Glass needs Omarchy 4.x (https://omarchy.org)."; exit 1; }
 
 want_theme=0 want_notch=0 want_lock=0
 for arg in "$@"; do
@@ -34,19 +34,19 @@ add_plugin() { # <repo> <plugin id>
 }
 
 if (( want_theme )); then
-  echo "==> Frost theme"
-  omarchy theme install "$GH/omarchy-frost-theme"
+  echo "==> Graphite Glass theme"
+  omarchy theme install "$GH/omarchy-graphite-glass-theme"
 
   # Omarchy drops a cloned theme's hyprland.lua (it can run code), so fetch the glass
   # borders, blur and shadows into your own config and load them after everything else.
-  curl -fsSLo "$HOME/.config/hypr/frost.lua" "$RAW/omarchy-frost-theme/main/hyprland.lua"
-  if ! grep -q "hypr/frost.lua" "$HYPR" 2>/dev/null; then
+  curl -fsSLo "$HOME/.config/hypr/graphite-glass.lua" "$RAW/omarchy-graphite-glass-theme/main/hyprland.lua"
+  if ! grep -q "hypr/graphite-glass.lua" "$HYPR" 2>/dev/null; then
     cp "$HYPR" "$HYPR.bak.$(date +%s)"
     cat >>"$HYPR" <<'EOF'
 
--- Frost theme: glass borders, blur and shadows (added by the omarchy-frost installer)
-local frost = os.getenv("HOME") .. "/.config/hypr/frost.lua"
-local ff = io.open(frost); if ff then ff:close(); dofile(frost) end
+-- Graphite Glass theme: glass borders, blur and shadows (added by the omarchy-graphite-glass installer)
+local graphite_glass = os.getenv("HOME") .. "/.config/hypr/graphite-glass.lua"
+local ff = io.open(graphite_glass); if ff then ff:close(); dofile(graphite_glass) end
 EOF
   fi
   hyprctl reload >/dev/null || true
@@ -66,4 +66,4 @@ if (( want_lock )); then
   omarchy plugin disable omarchy.lock || true
 fi
 
-echo "Frost is installed. Lock with SUPER+CTRL+L, open the side panel with SUPER+A."
+echo "Graphite Glass is installed. Lock with SUPER+CTRL+L, open the side panel with SUPER+A."
