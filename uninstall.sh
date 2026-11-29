@@ -40,6 +40,9 @@ if (( ! YES )) && command -v gum >/dev/null && { : </dev/tty; } 2>/dev/null; the
   gum confirm "Remove Graphite Glass (${PARTS[*]}) from this system?" </dev/tty || exit 1
 fi
 
+# Drops the blank lines an appended block leaves at the end of a file.
+trim_end() { sed -i -e :a -e '/^\n*$/{$d;N;ba' -e '}' "$1"; }
+
 # Puts back your version of every file a part synced, or deletes it if it was new.
 restore_files() { # <part>
   [[ -f $MANIFEST ]] || return 0
@@ -51,6 +54,7 @@ restore_files() { # <part>
       echo "  restored $path"
     else
       rm -f "$path"
+      rmdir -p --ignore-fail-on-non-empty "$(dirname "$path")" 2>/dev/null || true
       echo "  removed $path"
     fi
   done <"$MANIFEST"
@@ -84,8 +88,8 @@ if has notch "${PARTS[@]}"; then
   remove_plugin kashif.notifications
   b="$CFG/hypr/bindings.lua"
   if [[ -f $b ]] && grep -q "kashif.notch/hypr/notch.lua" "$b"; then
-    cp "$b" "$b.bak.$(date +%s)"
     sed -i '/Notch + side panel (kashif.notch plugin)/d; /kashif\.notch\/hypr\/notch\.lua/d; /io\.open(notch)/d' "$b"
+    trim_end "$b"
   fi
 fi
 
@@ -107,7 +111,7 @@ if has theme "${PARTS[@]}"; then
   rm -f "$CFG/hypr/graphite-glass.lua"
   # The marked lines the installer added: a comment plus the two lines after it.
   for f in "$CFG/hypr/hyprland.lua" "$CFG/foot/foot.ini"; do
-    [[ -f $f ]] && grep -qF "$MARK" "$f" && sed -i "/$MARK/,+2d" "$f"
+    [[ -f $f ]] && grep -qF "$MARK" "$f" && sed -i "/$MARK/,+2d" "$f" && trim_end "$f"
   done
 fi
 
