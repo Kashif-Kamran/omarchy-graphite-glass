@@ -1,0 +1,5 @@
+# The four parts are separate repos, cloned here for local work.
+/theme/
+/notch/
+/notifications/
+/lock/
