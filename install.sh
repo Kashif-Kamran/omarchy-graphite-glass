@@ -8,10 +8,15 @@
 #   bash install.sh --all           # everything
 #   bash install.sh --yes           # no questions: reuse your last choice (or the defaults)
 #
+# Safe to run any number of times, also after an interrupted run: every step checks
+# what is already there, installs what is missing and updates what is not. Each part
+# runs on its own, so one failing part (say, no network) doesn't stop the others.
+#
 # What it remembers lives in ~/.local/state/omarchy-graphite-glass:
-#   components   the parts you chose last time
-#   files        every config file it wrote (part<TAB>path)
-#   originals/   your version of each file it replaced, put back by uninstall.sh
+#   components   the parts that are installed
+#   files        every config file it wrote: part<TAB>path<TAB>orig|new
+#                (orig = it replaced your file, new = it created the file)
+#   originals/   your version of each replaced file, put back by uninstall.sh
 set -euo pipefail
 
 GH="https://github.com/Kashif-Kamran"
@@ -22,6 +27,9 @@ COMPONENTS="$STATE_DIR/components" MANIFEST="$STATE_DIR/files" ORIG="$STATE_DIR/
 CFG="$HOME/.config"
 THEMES="$CFG/omarchy/themes" PLUGINS="$CFG/omarchy/plugins" HYPR="$CFG/hypr/hyprland.lua"
 STAMP=$(date +%s)
+# Lines added inside your own files start with this marker, so they're added once
+# and uninstall.sh can find them.
+MARK="added by the omarchy-graphite-glass installer"
 
 ALL=(theme notch lock hypr shell terminals)
 declare -A INFO=(
@@ -50,13 +58,13 @@ for a in "$@"; do
   case $a in
   --all) PICK=("${ALL[@]}") ;;
   --yes | -y) YES=1 ;;
-  -h | --help) sed -n '2,16p' "$0"; exit 0 ;;
-  *) a=${a#--}; has "$a" "${ALL[@]}" || die "unknown part '$a' (parts: ${ALL[*]})"; PICK+=("$a") ;;
+  -h | --help) sed -n '2,20p' "$0"; exit 0 ;;
+  *) a=${a#--}; has "$a" "${ALL[@]}" || die "unknown part '$a' (parts: ${ALL[*]})"; has "$a" "${PICK[@]}" || PICK+=("$a") ;;
   esac
 done
 
 PREV=()
-[[ -f $COMPONENTS ]] && mapfile -t PREV <"$COMPONENTS"
+[[ -f $COMPONENTS ]] && mapfile -t PREV < <(grep -xE "$(IFS='|'; echo "${ALL[*]}")" "$COMPONENTS" || true)
 
 if (( ${#PICK[@]} == 0 )); then
   preset=("${PREV[@]}")
@@ -94,31 +102,43 @@ done
 (( ${#PICK[@]} + ${#REMOVE[@]} )) || { echo "  nothing to do"; exit 0; }
 confirm "Go ahead?" || die "cancelled"
 
-# ── Source: this repo, for dotfiles and the uninstaller ───────
-if [[ -d $SRC/.git ]]; then git -C "$SRC" pull -q --ff-only; else git clone -q --depth 1 "$GH/omarchy-graphite-glass" "$SRC"; fi
+# ── Source: this repo, for config files and the uninstaller ──
+# Updated in place when possible; a missing, broken or diverged copy is cloned fresh.
+if ! { [[ -d $SRC/.git ]] && git -C "$SRC" pull -q --ff-only 2>/dev/null; }; then
+  rm -rf "$SRC"
+  git clone -q --depth 1 "$GH/omarchy-graphite-glass" "$SRC" || die "couldn't download $GH/omarchy-graphite-glass"
+fi
 mkdir -p "$STATE_DIR"
 touch "$MANIFEST"
 
+FAILED=()
 if (( ${#REMOVE[@]} )); then
   say "Removing ${REMOVE[*]}"
-  GG_KEEP_STATE=1 bash "$SRC/uninstall.sh" --yes "${REMOVE[@]}"
+  GG_KEEP_STATE=1 bash "$SRC/uninstall.sh" --yes "${REMOVE[@]}" || FAILED+=(removal)
 fi
 
 # ── Helpers ───────────────────────────────────────────────────
 # A symlink here is a development checkout (the author's machine): never write through it.
-dev_link() { [[ -L $1 ]] && { echo "$1 is a development link, leaving it alone"; return 0; }; return 1; }
+dev_link() { [[ -L $1 ]] && { echo "  $1 is a development link, leaving it alone"; return 0; }; return 1; }
 
 sync_file() { # <part> <src> <dst>
   local part=$1 src=$2 dst=$3
-  [[ -f $dst ]] && cmp -s "$src" "$dst" && return 0
-  if grep -qF -- $'\t'"$dst" "$MANIFEST"; then
-    [[ -f $dst ]] && cp -p "$dst" "$dst.bak.$STAMP" # changed since the last sync: keep it
+  [[ -f $dst ]] && cmp -s "$src" "$dst" && return 0 # already in sync
+  if awk -F'\t' -v p="$dst" '$2 == p { found = 1 } END { exit !found }' "$MANIFEST"; then
+    [[ -f $dst ]] && cp -p "$dst" "$dst.bak.$STAMP" # changed since the last sync: keep that version
   else
-    printf '%s\t%s\n' "$part" "$dst" >>"$MANIFEST"
-    if [[ -e $dst ]]; then mkdir -p "$ORIG$(dirname "$dst")"; cp -p "$dst" "$ORIG$dst"; fi
+    # First time: save your file before replacing it, then record it. Done in this order,
+    # an interrupted run just saves the same original again next time.
+    local kind=new
+    if [[ -e $dst ]]; then
+      kind=orig
+      mkdir -p "$ORIG$(dirname "$dst")"
+      cp -p "$dst" "$ORIG$dst"
+    fi
+    printf '%s\t%s\t%s\n' "$part" "$dst" "$kind" >>"$MANIFEST"
   fi
   mkdir -p "$(dirname "$dst")"
-  cp --preserve=mode "$src" "$dst"
+  cp --preserve=mode "$src" "$dst.gg-tmp" && mv "$dst.gg-tmp" "$dst"
   echo "  wrote $dst"
 }
 
@@ -136,78 +156,108 @@ sync_path() { # <part> <path under dotfiles/> <destination> [regex of files to s
 
 add_or_update_plugin() { # <repo> <plugin id>
   local dir="$PLUGINS/$2"
-  if dev_link "$dir"; then return 0
-  elif [[ -d $dir ]]; then omarchy plugin update "$2" --yes
-  else omarchy plugin add "$GH/$1" --yes
+  if dev_link "$dir"; then return 0; fi
+  if [[ -d $dir/.git ]] && omarchy plugin update "$2" --yes; then return 0; fi
+  if [[ -e $dir ]]; then
+    echo "  $2 couldn't be updated in place, reinstalling it"
+    omarchy plugin remove "$2" --yes >/dev/null 2>&1 || rm -rf "$dir"
   fi
+  omarchy plugin add "$GH/$1" --yes
 }
 
-# Lines added inside your own files start with this marker, so uninstall.sh can find them.
-MARK="added by the omarchy-graphite-glass installer"
+append_once() { # <file> <text>: adds a marked block unless it's already there
+  [[ -f $1 ]] && grep -qF "$MARK" "$1" && return 0
+  printf '%s' "$2" >>"$1"
+}
 
-# ── Parts (dotfiles first: the theme then adds its lines on top) ──
-if has hypr "${PICK[@]}"; then
-  say "Hyprland setup"
+# ── Parts ─────────────────────────────────────────────────────
+part_hypr() {
   sync_path hypr hypr "$CFG/hypr" '^(monitors\.|README\.md$|\.luarc\.json$)'
-fi
+}
 
-if has terminals "${PICK[@]}"; then
-  say "Terminals and prompt"
+part_terminals() {
   for t in foot kitty ghostty alacritty btop; do sync_path terminals "$t" "$CFG/$t"; done
   sync_path terminals starship.toml "$CFG/starship.toml"
-fi
+}
 
-if has shell "${PICK[@]}"; then
-  say "Omarchy bar layout, menu and hooks"
+part_shell() {
   sync_path shell omarchy/shell.json "$CFG/omarchy/shell.json"
   sync_path shell omarchy/shell.toml "$CFG/omarchy/shell.toml"
   for d in extensions hooks branding; do sync_path shell "omarchy/$d" "$CFG/omarchy/$d"; done
-fi
+}
 
-if has theme "${PICK[@]}"; then
-  say "Graphite Glass theme"
-  t="$THEMES/graphite-glass"
-  if ! dev_link "$t"; then
-    if [[ -d $t/.git ]]; then
-      git -C "$t" pull -q --ff-only
-      [[ $(omarchy theme current 2>/dev/null) == "Graphite Glass" ]] && omarchy theme set graphite-glass
-    else
-      omarchy theme install "$GH/omarchy-graphite-glass-theme"
-    fi
-
-    # Omarchy drops a cloned theme's hyprland.lua (it can run code), so keep the glass
-    # look (rounding, translucency, borders, blur) in your own config instead.
-    curl -fsSLo "$CFG/hypr/graphite-glass.lua" "$RAW/omarchy-graphite-glass-theme/main/hyprland.lua"
-    if ! grep -qF "$MARK" "$HYPR" 2>/dev/null; then
-      printf '\n-- Graphite Glass theme: glass look (%s)\nlocal graphite_glass = os.getenv("HOME") .. "/.config/hypr/graphite-glass.lua"\nlocal ff = io.open(graphite_glass); if ff then ff:close(); dofile(graphite_glass) end\n' "$MARK" >>"$HYPR"
-    fi
-
-    # ...and foot's translucent background, which Omarchy also regenerates without.
-    foot="$CFG/foot/foot.ini"
-    if [[ -f $foot ]] && ! grep -q '^alpha=' "$foot"; then
-      printf '\n# Graphite Glass: translucent background (%s)\n[colors-dark]\nalpha=0.58\n' "$MARK" >>"$foot"
-    fi
+part_theme() {
+  local t="$THEMES/graphite-glass"
+  dev_link "$t" && return 0
+  if [[ -d $t/.git ]] && git -C "$t" pull -q --ff-only 2>/dev/null; then
+    echo "  theme updated"
+    if [[ $(omarchy theme current 2>/dev/null) == "Graphite Glass" ]]; then omarchy theme set graphite-glass; fi
+  else
+    [[ -e $t ]] && echo "  theme couldn't be updated in place, reinstalling it"
+    omarchy theme install "$GH/omarchy-graphite-glass-theme"
   fi
-fi
 
-if has notch "${PICK[@]}"; then
-  say "Notch bar and notifications"
+  # Omarchy drops a cloned theme's hyprland.lua (it can run code), so keep the glass
+  # look (rounding, translucency, borders, blur) in your own config instead.
+  mkdir -p "$CFG/hypr"
+  curl -fsSLo "$CFG/hypr/graphite-glass.lua.gg-tmp" "$RAW/omarchy-graphite-glass-theme/main/hyprland.lua"
+  mv "$CFG/hypr/graphite-glass.lua.gg-tmp" "$CFG/hypr/graphite-glass.lua"
+  append_once "$HYPR" "$(printf '\n-- Graphite Glass theme: glass look (%s)\nlocal graphite_glass = os.getenv("HOME") .. "/.config/hypr/graphite-glass.lua"\nlocal ff = io.open(graphite_glass); if ff then ff:close(); dofile(graphite_glass) end\n' "$MARK")"$'\n'
+
+  # ...and foot's translucent background, which Omarchy also regenerates without.
+  local foot="$CFG/foot/foot.ini"
+  if [[ -f $foot ]] && ! grep -q '^alpha=' "$foot"; then
+    append_once "$foot" "$(printf '\n# Graphite Glass: translucent background (%s)\n[colors-dark]\nalpha=0.58\n' "$MARK")"$'\n'
+  fi
+}
+
+part_notch() {
   add_or_update_plugin omarchy-notch-notifications kashif.notifications
   add_or_update_plugin omarchy-notch kashif.notch
   [[ -L $PLUGINS/kashif.notch ]] || bash "$PLUGINS/kashif.notch/install.sh"
-fi
+}
 
-if has lock "${PICK[@]}"; then
-  say "Glass lock screen"
+part_lock() {
   add_or_update_plugin omarchy-glass-lock kashif.lock
   omarchy plugin enable kashif.lock
   omarchy plugin disable omarchy.lock || true
-fi
+}
 
-printf '%s\n' "${PICK[@]}" >"$COMPONENTS"
+# Runs one part in a subshell with errors on, so a failure stops that part only.
+run_part() { # <part>
+  say "${INFO[$1]%% - *}"
+  local rc
+  set +e
+  (set -e; "part_$1")
+  rc=$?
+  set -e
+  if (( rc )); then echo "  !! $1 failed (exit $rc); the other parts carry on"; FAILED+=("$1"); fi
+}
+
+# Config files first: the theme then adds its lines on top of them.
+for c in hypr terminals shell theme notch lock; do has "$c" "${PICK[@]}" && run_part "$c"; done
+
+# Remember what is installed: everything picked, except new parts that failed.
+INSTALLED=()
+for c in "${ALL[@]}"; do
+  has "$c" "${PICK[@]}" || continue
+  if has "$c" "${FAILED[@]}" && ! has "$c" "${PREV[@]}"; then continue; fi
+  INSTALLED+=("$c")
+done
+# ...plus unticked parts whose removal failed: uninstall.sh still lists them.
+STILL=()
+[[ -f $COMPONENTS ]] && mapfile -t STILL <"$COMPONENTS"
+for c in "${REMOVE[@]}"; do has "$c" "${STILL[@]}" && INSTALLED+=("$c"); done
+printf '%s\n' "${INSTALLED[@]}" >"$COMPONENTS"
+
 hyprctl reload >/dev/null 2>&1 || true
 omarchy restart shell >/dev/null 2>&1 || true
 
-say "Done: ${PICK[*]}"
+if (( ${#FAILED[@]} )); then
+  say "Finished with problems in: ${FAILED[*]}"
+  echo "Run the installer again to retry; finished parts are skipped or just updated."
+  exit 1
+fi
+say "Done: ${INSTALLED[*]}"
 echo "Run this again any time to update, add or remove parts."
 echo "Remove everything with: bash $SRC/uninstall.sh"
