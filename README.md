@@ -27,6 +27,11 @@ A checklist asks what to set up (Space toggles, Enter confirms):
 updates them. Tick something new to add it; untick an installed part to remove it. It
 shows the plan (install / update / remove) and asks before doing anything.
 
+Both scripts are safe to run any number of times, also after an interrupted or failed
+run: what's already done is skipped or updated, what's missing is installed (or removed),
+and each part runs on its own, so one failure (say, no network) doesn't stop the rest.
+Run the script again to retry what failed.
+
 Skip the checklist with `bash -s -- theme notch` (pick parts), `--all`, or `--yes` (reuse
 your last choice). The script only uses Omarchy's own installers for the theme and
 plugins, and keeps a copy of every config file it replaces. Read [install.sh](install.sh)
