@@ -25,6 +25,9 @@ require("hypr.looknfeel")
 -- (dofile, not require: require would return the copy Omarchy already ran.)
 local theme_hypr = os.getenv("HOME") .. "/.local/state/omarchy/current/theme/hyprland.lua"
 local tf = io.open(theme_hypr); if tf then tf:close(); dofile(theme_hypr) end
+-- My foot.ini makes only the terminal background translucent, so keep terminal
+-- windows themselves opaque: text never fades with the glass.
+o.window({ tag = "terminal" }, { opacity = "1.0 override 1.0 override" })
 require("hypr.autostart")
 
 -- Toggle config flags dynamically.

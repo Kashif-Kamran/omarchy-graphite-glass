@@ -71,18 +71,13 @@ cp ~/.config/omarchy/shell.{json,toml} dotfiles/omarchy/
 ## Uninstall
 
 ```bash
-omarchy plugin enable omarchy.bar
-omarchy plugin enable omarchy.notifications
-omarchy plugin enable omarchy.osd
-omarchy plugin enable omarchy.lock
-omarchy plugin remove kashif.notch --yes
-omarchy plugin remove kashif.notifications --yes
-omarchy plugin remove kashif.lock --yes
-omarchy theme set tokyo-night   # or any other theme
+curl -fsSL https://raw.githubusercontent.com/Kashif-Kamran/omarchy-graphite-glass/main/uninstall.sh | bash
 ```
 
-Then remove the `Graphite Glass theme` lines from `~/.config/hypr/hyprland.lua` and the
-`kashif.notch` lines from `~/.config/hypr/bindings.lua`, and run `hyprctl reload`.
+It restores Omarchy's bar, notifications, OSD and lock screen, removes the plugins and the
+theme, takes out the lines `install.sh` added to `hyprland.lua` and `bindings.lua` (backing
+both up first), and switches to Tokyo Night (`FALLBACK_THEME=<name>` to pick another).
+Read [uninstall.sh](uninstall.sh) before you run it.
 
 ## License
 
