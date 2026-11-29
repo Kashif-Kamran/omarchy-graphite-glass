@@ -6,16 +6,31 @@ lock screen. Everything follows the current Omarchy theme.
 
 ![Graphite Glass desktop](screenshots/desktop.webp)
 
-## Install everything
+## Install
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Kashif-Kamran/omarchy-graphite-glass/main/install.sh | bash
 ```
 
-Or only some parts: `... | bash -s -- --theme`, `--notch`, `--lock` (combine as you like).
-The script only calls Omarchy's own installers (`omarchy theme install`,
-`omarchy plugin add`), so you can update each part later with `omarchy plugin update`.
-Read [install.sh](install.sh) before you run it.
+A checklist asks what to set up (Space toggles, Enter confirms):
+
+| Part | What you get |
+|---|---|
+| `theme` | Graphite Glass: rounded translucent windows, glass borders, blur, 9 wallpapers |
+| `notch` | Notch bar with launcher, control centre, side panel and notification banners |
+| `lock` | Glass lock screen |
+| `hypr` | My Hyprland setup: shortcuts, look and feel, input (your monitor setup is left alone) |
+| `shell` | My Omarchy bar layout, menu and hooks (adds `notch` and `lock`, which it uses) |
+| `terminals` | My foot, kitty, ghostty, alacritty, btop and starship configs |
+
+**Run it again any time.** It remembers what you picked, ticks the same parts, and
+updates them. Tick something new to add it; untick an installed part to remove it. It
+shows the plan (install / update / remove) and asks before doing anything.
+
+Skip the checklist with `bash -s -- theme notch` (pick parts), `--all`, or `--yes` (reuse
+your last choice). The script only uses Omarchy's own installers for the theme and
+plugins, and keeps a copy of every config file it replaces. Read [install.sh](install.sh)
+before you run it.
 
 ## What's inside
 
@@ -71,13 +86,15 @@ cp ~/.config/omarchy/shell.{json,toml} dotfiles/omarchy/
 ## Uninstall
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Kashif-Kamran/omarchy-graphite-glass/main/uninstall.sh | bash
+bash ~/.local/share/omarchy-graphite-glass/uninstall.sh
+# or: curl -fsSL https://raw.githubusercontent.com/Kashif-Kamran/omarchy-graphite-glass/main/uninstall.sh | bash
 ```
 
-It restores Omarchy's bar, notifications, OSD and lock screen, removes the plugins and the
-theme, takes out the lines `install.sh` added to `hyprland.lua` and `bindings.lua` (backing
-both up first), and switches to Tokyo Night (`FALLBACK_THEME=<name>` to pick another).
-Read [uninstall.sh](uninstall.sh) before you run it.
+Removes everything the installer added: the theme and its wallpapers, the plugins, the
+lines it put in `hyprland.lua`, `bindings.lua` and `foot.ini`, and the config files it
+synced. Files it replaced get your own version back; files it created are deleted. Omarchy's
+bar, notifications, OSD and lock screen come back, and the theme switches to Tokyo Night
+(`FALLBACK_THEME=<name>` picks another). `uninstall.sh notch lock` removes only some parts.
 
 ## License
 
